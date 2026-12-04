@@ -525,8 +525,10 @@ function club(key){
 /* エンブレム：プレミア公式CDNの200px PNG。読めなければ頭文字マークが下から出る */
 function crest(key, size){
   const c = club(key), sz = size || 28;
-  const img = c.code
-    ? '<img src="' + CREST + "100/" + c.code + '@x2.png" alt="" loading="lazy" onerror="this.remove()">'
+  /* c.logo はESPN由来（プレミア以外の相手クラブ）。無ければプレミア公式CDN */
+  const src = c.logo || (c.code ? CREST + "100/" + c.code + "@x2.png" : null);
+  const img = src
+    ? '<img src="' + esc(src) + '" alt="" loading="lazy" onerror="this.remove()">'
     : "";
   return '<span class="crest" style="--sz:' + sz + 'px;--cc:' + c.color + '"><i>' + esc(c.short) + '</i>' + img + '</span>';
 }
@@ -561,8 +563,9 @@ function fmtDate(d){ const p = String(d).split("-"); return Number(p[1]) + "月"
    会場がアンフィールド以外なら HOME/AWAY ではなく会場名を出す */
 function homeLabel(f){
   const v = f.venue || "";
-  if(v && !/Anfield/i.test(v)) return "中立地 · " + v;
-  return f.home ? "HOME · Anfield" : "AWAY";
+  if(f.neutral) return "中立地 · " + v;
+  if(f.home)    return "HOME · " + (v || "Anfield");
+  return "AWAY" + (v ? " · " + v : "");
 }
 function money(v){
   if(!v) return null;
@@ -607,11 +610,19 @@ function viewMatch(){
   h += spoilerBar();
   (D.results || []).forEach(r => { h += resultCard(r); });
 
-  h += '<div class="eyebrow">プレシーズン日程 <b>' + (D.preseason||[]).length + '試合</b></div>';
-  (D.preseason || []).forEach(f => { h += fixtureRow(f, f.venue || ""); });
+  if((D.preseason || []).length){
+    h += '<div class="eyebrow">プレシーズン日程 <b>' + D.preseason.length + '試合</b></div>';
+    D.preseason.forEach(f => { h += fixtureRow(f, f.venue || ""); });
+  }
 
-  h += '<div class="eyebrow">プレミアリーグ 2026/27 <b>開幕から</b></div>';
-  (D.league || []).forEach(f => {
+  /* 今季の全日程（ESPNが入っていれば全大会・入らなければ data.js のリーグ戦） */
+  const todayISO = new Date().toISOString().slice(0,10);
+  const lg = D.league || [];
+  const rest = lg.filter(f => String(f.kickoffUTC || "").slice(0,10) >= todayISO);
+  h += '<div class="eyebrow">今季の日程 <b>' + lg.length + '試合</b>' +
+       (rest.length ? '<span style="color:var(--mist-lo);font-weight:600"> · 残り' + rest.length + '</span>' : '') +
+       '</div>';
+  lg.forEach(f => {
     h += fixtureRow(f, (f.note ? f.note + " · " : "") + (f.home ? "Anfield" : "Away"));
   });
 
@@ -644,7 +655,7 @@ function fixtureRow(f, sub){
     '<span class="o">' + esc(c.en) + '<small>' + esc(sub) + '</small></span>' +
     '<span class="t' + (done && !mask ? " done" : "") + '">' + (mask ? "•••" : esc(done ? f.score : t.hm)) +
       '<span class="ha">' + (mask ? "🙈" : (done ? res
-        : (f.venue && !/Anfield/i.test(f.venue) ? "中立" : (f.home ? "H" : "A")))) + '</span></span>' +
+        : (f.neutral ? "中立" : (f.home ? "H" : "A")))) + '</span></span>' +
   '</div>';
 }
 
@@ -782,11 +793,13 @@ function viewSquad(){
   h += '</div></div>';
 
   /* 顔写真のグリッド。★は自分でつけた評価 */
+  const now  = D.squad.filter(p => !p.gone);
+  const gone = D.squad.filter(p => p.gone);
   const rated = Object.keys(myRates()).length;
-  h += '<div class="eyebrow">スカッド一覧 <b>' + D.squad.length + '名</b>' +
+  h += '<div class="eyebrow">スカッド一覧 <b>' + now.length + '名</b>' +
        (rated ? ' <span style="color:var(--gold)">★' + rated + '名に採点済み</span>' : '') + '</div>';
   h += '<div class="facegrid">';
-  D.squad.slice().sort((a,b) => (a.no == null) - (b.no == null) || (a.no - b.no)).forEach(p => {
+  now.slice().sort((a,b) => (a.no == null) - (b.no == null) || (a.no - b.no)).forEach(p => {
     const mr = myRate(p.fmId);
     h += '<div class="fcard" data-p="' + esc(p.id) + '">' + face(p, 56) +
       '<div class="nm">' + esc(shortName(p)) + '</div>' +
@@ -797,7 +810,7 @@ function viewSquad(){
 
   const groups = [["GK","ゴールキーパー"],["DF","ディフェンダー"],["MF","ミッドフィルダー"],["FW","フォワード"],["ACAD","アカデミー・その他"]];
   groups.forEach(g => {
-    const list = D.squad.filter(p => p.pos === g[0]);
+    const list = now.filter(p => p.pos === g[0]);
     if(!list.length) return;
     list.sort((a,b) => (a.no == null) - (b.no == null) || (a.no - b.no));
     h += '<div class="eyebrow">' + esc(g[1]) + ' <b>' + list.length + '</b></div><div class="plist">';
@@ -807,7 +820,8 @@ function viewSquad(){
       if(p.captain) badges += '<span class="badge-c">C</span>';
       if(p.injury)  badges += '<span class="badge-i">負傷</span>';
       h += '<button class="prow" data-p="' + esc(p.id) + '">' + face(p, 38) +
-        '<span class="nm">' + esc(p.name) + badges + '<span class="ja">' + esc(p.ja) + ' · ' + esc(p.detail) + '</span></span>' +
+        '<span class="nm">' + esc(p.name) + badges + '<span class="ja">' +
+          esc([p.ja, p.detail].filter(Boolean).join(" · ")) + '</span></span>' +
         '<span class="rt"><span class="fl">' + p.nat + '</span><br>' + (a != null ? a + "歳" : "—") + '</span>' +
       '</button>';
     });
@@ -833,7 +847,20 @@ function viewSquad(){
     });
   }
 
-  const hurt = D.squad.filter(p => p.injury);
+  /* ESPNの名簿から消えた人（移籍・ローン） */
+  if(gone.length){
+    h += '<div class="eyebrow">いまの名簿にいない <b>' + gone.length + '名</b>' +
+         '<span style="color:var(--mist-lo);font-weight:600"> · 移籍かレンタル</span></div><div class="plist">';
+    gone.sort((a,b) => (a.no == null) - (b.no == null) || (a.no - b.no)).forEach(p => {
+      h += '<button class="prow" data-p="' + esc(p.id) + '" style="opacity:.6">' + face(p, 38) +
+        '<span class="nm">' + esc(p.name) + '<span class="ja">' +
+          esc([p.ja, p.detail].filter(Boolean).join(" · ")) + '</span></span>' +
+        '<span class="rt"><span class="fl">' + p.nat + '</span></span></button>';
+    });
+    h += '</div>';
+  }
+
+  const hurt = now.filter(p => p.injury);
   h += '<div class="eyebrow">負傷者 <b>' + hurt.length + '名</b></div>';
   if(hurt.length){
     hurt.forEach(p => {
@@ -956,22 +983,23 @@ function viewData(){
   '</ol>';
 
   h += '<div class="eyebrow">中身を書き換える</div><ol class="howto">' +
-    '<li>日程・スコア・負傷者は<b>FotMobから自動で入る</b>ので、基本さわらなくて大丈夫。</li>' +
+    '<li>日程・スコア・スタッツ・名簿は<b>ESPNから自動で入る</b>ので、基本さわらなくて大丈夫。</li>' +
     '<li>寸評やコメントを直したいときは、GitHubで <code>data.js</code> をクリック。</li>' +
     '<li>右上の<b>鉛筆マーク</b>を押すと編集画面。<b>記号（ , " { } ）は消さない</b>のがコツ。</li>' +
     '<li>下の <b>Commit changes</b> を押して保存。<b>1〜2分</b>でサイトに反映されます。</li>' +
-    '<li>右上のバッジをタップすると、その場でFotMobから取り直します。</li>' +
+    '<li>右上のバッジをタップすると、その場で取り直します。</li>' +
   '</ol>';
 
   h += '<div class="eyebrow">この先の拡張</div>' +
     '<div class="card"><h3>いまは完全に無料・サーバー不要</h3><div class="by">現在の構成</div>' +
-    '<p>FotMobの公開JSONはブラウザから直接読める（CORS許可済み）ので、サーバーもAPIキーも要らない。GitHub Pagesに置いた静的ファイルだけで動いている。</p></div>' +
+    '<p>ESPNの公開JSONはブラウザから直接読める（CORS許可済み）ので、サーバーもAPIキーも要らない。GitHub Pagesに置いた静的ファイルだけで動いている。</p></div>' +
     '<div class="card"><h3>Xserver + MySQL に移すなら</h3><div class="by">配車システムと同じ作り</div>' +
-    '<p>FotMobは公式に公開されたAPIではないため、仕様が変わると自動更新が止まる可能性がある。そのときは、cronでPHPが叩いてMySQLに保存する形に切り替えれば、履歴も貯まって安定する。画面側はそのまま流用できる。</p></div>';
+    '<p>2026年12月にFotMobのJSONが閉じられ（401）、ESPNへ差し替えた。公式に公開されたAPIではないので、また止まる可能性はある。そのときは、cronでPHPが叩いてMySQLに保存する形に切り替えれば、履歴も貯まって安定する。画面側はそのまま流用できる。</p></div>';
 
   h += '<footer>KOP DESK ／ 保存データ最終更新：' + esc(D.updated) + '<br>' +
     'クラブエンブレム：Premier League 公式配信画像<br>' +
-    '試合・スカッド・スタッツ：FotMob（非公式の公開JSON）／ Premier League ／ liverpoolfc.com<br>' +
+    '試合・名簿・スタッツ：ESPN（公開JSON）／ 選手の顔写真：FotMob画像CDN<br>' +
+    'エンブレム：Premier League ／ ESPN ／ 参考：liverpoolfc.com<br>' +
     '個人利用のファンダッシュボードです。</footer>';
 
   $("#data").innerHTML = h;
@@ -1235,7 +1263,288 @@ function setPill(state, text){
   el.className = "pill" + (state === "live" ? " live" : "") + (state === "busy" ? " busy" : "");
   el.textContent = text;
 }
+/* ═══════════════════════════════════════════════════════
+   ESPN — 日程・結果・スタッツの取得元（2026-12-04 FotMobが401で閉じたため差し替え）
+   ・APIキー不要、`Access-Control-Allow-Origin: *` なのでブラウザから直読みできる
+   ・日付レンジ（20261204-20261214）は効かない。単日 YYYYMMDD か 月 YYYYMM を使う
+   ・competitor.score は schedule では {displayValue}、scoreboard では文字列。両対応すること
+   ═══════════════════════════════════════════════════════ */
+const ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/";
+const ESPN_TEAM = "364";                       /* 364 = Liverpool */
+const ESPN_LEAGUES = [
+  { code:"eng.1",          ja:"プレミアリーグ" },
+  { code:"uefa.champions", ja:"チャンピオンズリーグ" },
+  { code:"eng.fa",         ja:"FAカップ" },
+  { code:"eng.league_cup", ja:"リーグカップ" }
+];
+const hhmm = () => { const t = new Date();
+  return String(t.getHours()).padStart(2,"0") + ":" + String(t.getMinutes()).padStart(2,"0"); };
+const ym = d => d.getFullYear() + String(d.getMonth()+1).padStart(2,"0");
+const escore = v => (v == null) ? null :
+  (typeof v === "object" ? Number(v.displayValue != null ? v.displayValue : v.value) : Number(v));
+
+/* ESPNのチーム → clubs のキー。手持ちに無いクラブ（CLの相手など）は
+   ESPNのロゴ付きでその場で clubs に登録する。エンブレムが欠けなくなる。 */
+function espnTeamKey(t){
+  if(!t) return null;
+  let k = fmClub(t.displayName) || fmClub(t.shortDisplayName);
+  if(!k && t.abbreviation){
+    k = Object.keys(D.clubs || {}).find(x =>
+      String(D.clubs[x].short || "").toUpperCase() === String(t.abbreviation).toUpperCase()) || null;
+  }
+  if(k) return k;
+  k = "espn-" + t.id;
+  if(!D.clubs[k]){
+    const lg = (t.logos || []).find(l => (l.rel || []).indexOf("default") >= 0) || (t.logos || [])[0];
+    D.clubs[k] = { ja:t.displayName, en:t.displayName, code:null, color:"#6B7079",
+      short:String(t.abbreviation || t.displayName).slice(0,3).toUpperCase(),
+      logo: lg ? lg.href : null };
+  }
+  return k;
+}
+
+function espnEvent(e, L){
+  const c = (e.competitions || [])[0];
+  if(!c) return null;
+  const cs = c.competitors || [];
+  const home = cs.find(x => x.homeAway === "home"), away = cs.find(x => x.homeAway === "away");
+  if(!home || !away) return null;
+  const hk = espnTeamKey(home.team), ak = espnTeamKey(away.team);
+  if(hk !== "liverpool" && ak !== "liverpool") return null;
+  const st = ((c.status || e.status || {}).type) || {};
+  return {
+    id:e.id, lg:L.code, comp:L.ja,
+    kickoffUTC:e.date, date:String(e.date || "").slice(0,10),
+    venue:(c.venue || {}).fullName || "", neutral:!!c.neutralSite,
+    homeKey:hk, awayKey:ak, home:(hk === "liverpool"), opp:(hk === "liverpool" ? ak : hk),
+    homeScore:escore(home.score), awayScore:escore(away.score),
+    finished:!!st.completed
+  };
+}
+
+/* 全部ならべて取る。結果はチーム別scheduleから、これからの日程は月ごとのscoreboardから */
+async function espnLoad(){
+  const now = new Date();
+  const months = [ym(now), ym(new Date(now.getFullYear(), now.getMonth() + 1, 1))];
+  const jobs = [];
+  ESPN_LEAGUES.forEach(L => {
+    jobs.push({ L, url: ESPN + L.code + "/teams/" + ESPN_TEAM + "/schedule" });
+    months.forEach(m => jobs.push({ L, url: ESPN + L.code + "/scoreboard?dates=" + m + "&limit=400" }));
+  });
+  const got = await Promise.allSettled(jobs.map(j => getJSON(j.url, 12000)));
+  const seen = {}, all = [];
+  got.forEach((r, i) => {
+    if(r.status !== "fulfilled") return;
+    (r.value.events || []).forEach(e => {
+      if(String(e.name || "").indexOf("Liverpool") < 0) return;   /* scoreboardは全クラブ入る */
+      if(seen[e.id]) return;
+      const ev = espnEvent(e, jobs[i].L);
+      if(ev){ seen[e.id] = 1; all.push(ev); }
+    });
+  });
+  if(!all.length) throw new Error("ESPN: 試合が取れなかった");
+  all.sort((a,b) => String(a.kickoffUTC).localeCompare(String(b.kickoffUTC)));
+  return all;
+}
+
+function espnApply(all){
+  const played = all.filter(e => e.finished);
+  const future = all.filter(e => !e.finished);
+
+  const nx = future[0];
+  if(nx){
+    D.next = { opponent:nx.opp, comp:nx.comp, kickoffUTC:nx.kickoffUTC,
+               venue:nx.venue, home:nx.home, neutral:nx.neutral, note:"" };
+  }
+
+  D.results = played.slice(-3).reverse().map(e => ({
+    date:e.date, venue:e.venue, comp:e.comp, espnId:e.id, espnLg:e.lg,
+    home:e.homeKey, away:e.awayKey, homeScore:e.homeScore, awayScore:e.awayScore,
+    events:[], notes:[], statGroups:[], starters:[], subs:[]
+  }));
+
+  /* 日程リストは全大会をまとめて時系列で */
+  D.league = all.map(e => ({
+    opp:e.opp, kickoffUTC:e.kickoffUTC, home:e.home, venue:e.venue, neutral:e.neutral,
+    finished:e.finished, note:e.comp,
+    score:(e.homeScore != null && e.awayScore != null) ? (e.homeScore + "-" + e.awayScore) : null
+  }));
+  D.preseason = [];           /* 7月のプレシーズンはもう出さない */
+  D.espnCount = all.length;
+
+  /* ESPNで増えたスタッツ名の日本語を足す（data.js には無いもの） */
+  D.statJa = Object.assign({
+    "Saves":"セーブ", "Tackles":"タックル", "Accurate passes":"成功パス",
+    "Passes":"パス数", "Crosses":"クロス", "Interceptions":"インターセプト"
+  }, D.statJa || {});
+}
+
+/* 位置の略号 → ピッチ上の座標。ESPNは座標をくれないので、ここで並べる */
+const ESPN_POS = {
+  G:[50,7],
+  LB:[12,26], "LB-L":[12,26], RB:[88,26], "RB-R":[88,26],
+  CD:[50,24], "CD-L":[36,24], "CD-R":[64,24], "CD-C":[50,24],
+  DM:[50,42], "DM-L":[36,42], "DM-R":[64,42],
+  CM:[50,52], "CM-L":[36,52], "CM-R":[64,52],
+  LM:[14,50], RM:[86,50],
+  AM:[50,68], "AM-L":[22,70], "AM-R":[78,70], "AM-C":[50,68],
+  LW:[16,78], RW:[84,78],
+  F:[50,86], "F-L":[34,86], "F-R":[66,86], ST:[50,86], CF:[50,86]
+};
+function espnXY(abbr, i){
+  const p = ESPN_POS[String(abbr || "").toUpperCase()];
+  if(p) return p;
+  return [50, 20 + (i % 9) * 8];        /* 分からない時は重ならないように散らす */
+}
+
+const ESPN_STAT = {
+  possessionPct:"Ball possession", totalShots:"Total shots", shotsOnTarget:"Shots on target",
+  wonCorners:"Corners", foulsCommitted:"Fouls committed", yellowCards:"Yellow cards",
+  redCards:"Red cards", offsides:"Offsides", saves:"Saves", blockedShots:"Blocked shots",
+  effectiveTackles:"Tackles", totalTackles:"Tackles", accuratePasses:"Accurate passes",
+  totalPasses:"Passes", crosses:"Crosses", interceptions:"Interceptions"
+};
+const ESPN_STAT_ORDER = ["possessionPct","totalShots","shotsOnTarget","blockedShots","wonCorners",
+                         "saves","foulsCommitted","offsides","yellowCards","redCards"];
+
+/* 「Goal! Liverpool 1, Sunderland 0. Florian Wirtz (Liverpool) right footed shot…」から
+   得点者と経過スコアを取り出す */
+function espnGoal(txt){
+  const s = String(txt || "");
+  const out = { who:"", agg:"" };
+  const m1 = /Goal!\s*.+?\s(\d+),\s*.+?\s(\d+)\./.exec(s);
+  if(m1) out.agg = m1[1] + "-" + m1[2];
+  const m2 = /\.\s*([^.()]{2,40}?)\s*\(/.exec(s);
+  if(m2) out.who = m2[1].trim();
+  if(/own goal/i.test(s)) out.who += "（OG）";
+  return out;
+}
+
+/* 直近1試合だけ、あとからスタッツ・スタメン・得点経過を足す（summaryは重いので1件） */
+async function espnEnrich(){
+  const r = (D.results || [])[0];
+  if(!r || !r.espnId) return;
+  const j = await getJSON(ESPN + r.espnLg + "/summary?event=" + r.espnId, 15000);
+
+  /* 得点経過 */
+  const ev = [];
+  (j.keyEvents || []).forEach(k => {
+    if(!k.scoringPlay) return;
+    const g = espnGoal(k.text);
+    const tm = (k.team || {}).displayName || "";
+    const side = (fmClub(tm) === r.home) ? "home" : "away";
+    ev.push({ min:String((k.clock || {}).displayValue || "").replace(/'$/,""),
+              who:g.who || tm, agg:g.agg, side:side });
+  });
+  if(ev.length) r.events = ev;
+
+  /* チームスタッツ */
+  const tm = ((j.boxscore || {}).teams) || [];
+  if(tm.length === 2){
+    const pick = want => {
+      const f = t => (t.statistics || []).find(s => s.name === want);
+      const a = f(tm[0]), b = f(tm[1]);
+      return (a && b) ? [a.displayValue, b.displayValue] : null;
+    };
+    /* boxscore の並びが home / away とは限らないので合わせる */
+    const firstIsHome = fmClub((tm[0].team || {}).displayName) === r.home;
+    const rows = [];
+    ESPN_STAT_ORDER.forEach(n => {
+      const v = pick(n);
+      if(v) rows.push({ t:ESPN_STAT[n] || n, v:firstIsHome ? v : [v[1], v[0]] });
+    });
+    if(rows.length) r.statGroups = [{ ja:"試合の内容", rows:rows }];
+  }
+
+  /* スタメン */
+  const ros = (j.rosters || []).find(x => fmClub((x.team || {}).displayName) === "liverpool");
+  if(ros){
+    const list = ros.roster || [];
+    r.formation = ros.formation || "";
+    r.starters = list.filter(p => p.starter).map((p, i) => {
+      const nm = (p.athlete || {}).displayName || "";
+      const xy = espnXY((p.position || {}).abbreviation, i);
+      return { name:nm, no:p.jersey, x:xy[0], y:xy[1], rating:null,
+               gk:String((p.position || {}).abbreviation || "").toUpperCase() === "G" };
+    });
+    r.subs = list.filter(p => !p.starter && p.subbedIn)
+                 .map(p => ({ name:(p.athlete || {}).displayName || "", no:p.jersey }));
+  }
+
+  const hd = ((j.header || {}).competitions || [])[0] || {};
+  if(hd.attendance) r.attendance = hd.attendance;
+  viewMatch();
+}
+
+/* 名簿の補完。data.js（日本語名・顔写真つき）を土台に、
+   ESPNにしか居ない選手（新加入など）を足し、背番号を今のものに直す。 */
+const ESPN_POSMAP = { G:["GK","ゴールキーパー"], D:["DF","ディフェンダー"],
+                      M:["MF","ミッドフィルダー"], F:["FW","フォワード"] };
+/* 表記ゆれが多いので、アクセント記号を外してから照合する。
+   「Joe Gomez / Joseph Gomez」「Kostas / Konstantinos Tsimikas」
+   「Vitezslav Jaros / Vítězslav Jaroš」はどれも同じ人。 */
+const deacc = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "");
+const nkey  = s => deacc(s).toLowerCase().replace(/[^a-z0-9]/g, "");
+const lastOf = s => {
+  const w = deacc(s).toLowerCase().replace(/[^a-z ]/g, " ").trim().split(/\s+/);
+  return w.length ? w[w.length - 1] : "";
+};
+function matchSquad(nm){
+  let hit = D.squad.find(x => nkey(x.name) === nkey(nm));
+  if(hit) return hit;
+  const ln = lastOf(nm);
+  if(ln.length > 2){
+    const c = D.squad.filter(x => lastOf(x.name) === ln);
+    if(c.length === 1) return c[0];       /* 同姓が複数いるときは諦める */
+  }
+  return null;
+}
+
+async function espnRoster(){
+  const j = await getJSON(ESPN + "eng.1/teams/" + ESPN_TEAM + "/roster", 12000);
+  const g = j.athletes || [];
+  const list = (g.length && g[0] && g[0].items)
+    ? [].concat.apply([], g.map(x => x.items || [])) : g;
+  if(!list.length) return 0;
+  let added = 0;
+  const live = {};                        /* いま名簿にいる人 */
+  list.forEach(a => {
+    const nm = a.displayName || a.fullName;
+    if(!nm) return;
+    const hit = matchSquad(nm);
+    if(hit){ if(a.jersey != null) hit.no = Number(a.jersey); live[hit.id] = 1; return; }
+    const pm = ESPN_POSMAP[(a.position || {}).abbreviation] || ["ACAD","その他"];
+    const fl = (a.flag && a.flag.href)
+      ? '<img src="' + esc(a.flag.href) + '" alt="" style="width:18px;height:13px;' +
+        'object-fit:cover;border-radius:2px;vertical-align:middle">'
+      : "🏳️";
+    const id = "espn-" + a.id;
+    D.squad.push({ id:id, name:nm, ja:"", no:(a.jersey != null ? Number(a.jersey) : null),
+      pos:pm[0], detail:pm[1], dob:a.dateOfBirth ? String(a.dateOfBirth).slice(0,10) : null,
+      nat:fl, natJa:String(a.citizenship || ""), height:null, fmId:null, note:"", fromEspn:true });
+    live[id] = 1;
+    added++;
+  });
+  /* ESPNの名簿に載っていない＝もうチームにいない可能性が高い。消さずに印だけ付ける */
+  D.squad.forEach(p => { p.gone = !live[p.id]; });
+  return added;
+}
+
 async function refresh(){
+  setPill("busy","取得中…");
+  try{
+    espnApply(await espnLoad());
+    await espnRoster().catch(() => { /* 名簿が取れなくても試合は出す */ });
+    render();
+    setPill("live","ESPN " + hhmm());
+    espnEnrich().catch(() => { /* スタッツが取れなくても日程と結果は出ている */ });
+  }catch(err){
+    setPill("local","保存データ");
+  }
+}
+
+/* 旧FotMob版（2026-12-04に401で停止）。復活したときのために残しておく。 */
+async function refreshFotmob(){
   if(!D.fotmob || !D.fotmob.enabled){ setPill("local","保存データ"); return; }
   setPill("busy","取得中…");
   try{
@@ -1279,11 +1588,24 @@ const FACE = "https://images.fotmob.com/image_resources/playerimages/";
 const enc  = s => encodeURIComponent(String(s || "").trim());
 
 /* ── 選手の顔写真（FotMob）。無ければ背番号の丸に落ちる ── */
+/* CDNがたまに一時的な403を返す。1回だけ取り直して、それでも駄目なら番号の丸に戻す
+   （すぐ this.remove() すると、一瞬の失敗で写真が消えたままになる） */
+window.kopFaceErr = function(img){
+  const n = Number(img.dataset.retry || 0);
+  if(n < 2){
+    img.dataset.retry = n + 1;
+    const base = img.src.split("?")[0];
+    /* 一度に30枚以上取りに行くとCDNが弾くので、ばらけさせて取り直す */
+    setTimeout(() => { img.src = base + "?r=" + Date.now(); }, 700 * (n + 1) + Math.random() * 700);
+  } else {
+    img.remove();
+  }
+};
 function face(p, size){
   const sz = size || 44;
   const fb = '<i>' + esc(p && p.no != null ? p.no : "–") + '</i>';
   const im = (p && p.fmId)
-    ? '<img src="' + FACE + p.fmId + '.png" alt="" loading="lazy" onerror="this.remove()">'
+    ? '<img src="' + FACE + p.fmId + '.png" alt="" loading="lazy" data-retry="0" onerror="kopFaceErr(this)">'
     : "";
   return '<span class="face" style="--fs:' + sz + 'px">' + fb + im + '</span>';
 }

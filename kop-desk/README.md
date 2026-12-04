@@ -237,8 +237,40 @@ Xにできないこと＝「過去を掘る」「自分の記録を溜める」�
 - 使ってよい画像＝FotMobの選手画像CDN、Premier League公式のエンブレムCDN、Wikimedia Commons（自由ライセンス）。
 - **記憶カテゴリ（ヘイゼル・ヒルズボロ・ジョッタ）は映像検索ボタンを出さない**（`memorial:true`）。
 
-## ⚠️ FotMob JSON APIが閉じた（2026-12-04 確認）
-`https://www.fotmob.com/api/data/teams?id=8650` が **HTTP 401** を返すようになった。
-→ **自動更新は止まっている**（バッジは灰色の「保存データ」）。アプリは落ちず `data.js` の内容で動く。
-→ **画像CDN `images.fotmob.com` は200でそのまま使える**（顔写真は生きている）。
-→ 試合タブの日程・結果は `data.js` を手で直すか、別のデータ源に差し替えるまで古いまま。
+## 🔁 データ源を FotMob → ESPN に差し替えた（2026-12-04）
+
+**きっかけ**：`https://www.fotmob.com/api/data/teams?id=8650` が **HTTP 401** を返すようになった
+（Originを付けたcurlで確認済み＝CDNのキャッシュ汚染ではなく、本当に閉じられた）。
+**画像CDN `images.fotmob.com` だけは200で生きている**ので、顔写真は引き続きFotMobを使う。
+
+### ESPN公開JSON（APIキー不要・`Access-Control-Allow-Origin: *`）
+ベース `https://site.api.espn.com/apis/site/v2/sports/soccer/` ／ Liverpool のチームID = **364**
+
+| 用途 | エンドポイント |
+|---|---|
+| 今季の結果 | `{league}/teams/364/schedule` |
+| これからの日程 | `{league}/scoreboard?dates=YYYYMM&limit=400` |
+| スタッツ・スタメン・得点経過 | `{league}/summary?event={id}` |
+| 名簿 | `eng.1/teams/364/roster` |
+
+大会コード＝`eng.1`（プレミア）/ `uefa.champions` / `eng.fa` / `eng.league_cup`。
+
+### ⚠️ ハマりどころ（次に触るとき必読）
+- **日付レンジ `dates=20261204-20261214` は効かない**（0件が返る）。使えるのは**単日 `YYYYMMDD`** か **月 `YYYYMM`**。月指定が一番おいしい。
+- `competitor.score` は **schedule では `{displayValue}` オブジェクト、scoreboard では文字列**。両対応が必要（`escore()`）。
+- `teams/364/schedule` は**終わった試合しか返さない**。これからの日程は scoreboard から取る。
+- 選手名の表記ゆれが多い。**「Joe Gomez / Joseph Gomez」「Kostas / Konstantinos Tsimikas」「Vitezslav Jaros / Vítězslav Jaroš」は同じ人**。
+  → `deacc()`（NFDでアクセント除去）＋フルネーム一致＋姓一致（同姓が1人のときだけ）で照合する。背番号での照合は使わない（退団者の番号が再利用されるため）。
+- ESPNは**座標をくれない**ので、`position.abbreviation`（G/CD-L/LB/AM-R…）から `ESPN_POS` でピッチ上に並べている。
+- ESPNに**選手採点は無い**。ピッチ上の採点バッジは出ない（`rating:null`）。自分でつける★で代用する。
+- `summary` は1試合で約400KB。**直近1試合だけ**、描画のあとから取りに行く（`espnEnrich()`）。
+- **FotMobの画像CDNは30枚以上を一斉に取ると一時的に403を返す**。`kopFaceErr()` で最大2回、時間をずらして取り直す。
+  すぐ `this.remove()` すると一瞬の失敗で写真が消えたままになる。
+
+### ESPNで良くなったこと
+- プレミア外の相手（アトレティコ、ビジャレアル、LASK、クラブ・ブルージュ…）も**ESPNのロゴで正しく出る**
+  （`espnTeamKey()` が未知のクラブを `D.clubs` にその場で登録し、`crest()` が `c.logo` を優先する）。
+- 日程が**全大会まとめて時系列**になった（CL・FAカップ・リーグカップ込み）。
+- 名簿が今のものに更新され、**ESPNに居ない選手は「いまの名簿にいない」欄**に分けて表示（消さない）。
+
+旧FotMob版の処理は `refreshFotmob()` として残してある（復活したとき用）。
