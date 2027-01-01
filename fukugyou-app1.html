@@ -230,7 +230,7 @@ details.past summary{cursor:pointer;font-size:12px;font-weight:700;color:#1A7FC4
 <body>
 
 <div class="app-header">
-  <div class="app-title" style="display:flex;justify-content:space-between;align-items:center;">副業管理アプリ<span style="letter-spacing:1px;opacity:.7;">v1.8</span></div>
+  <div class="app-title" style="display:flex;justify-content:space-between;align-items:center;">副業管理アプリ<span style="letter-spacing:1px;opacity:.7;">v1.9</span></div>
   <div class="tabs" id="tabs">
     <div class="tab active" data-tab="record">📋 記録</div>
     <div class="tab" data-tab="list">📊 一覧</div>
@@ -326,6 +326,10 @@ details.past summary{cursor:pointer;font-size:12px;font-weight:700;color:#1A7FC4
 
 <!-- 請求書タブ -->
 <div class="page" id="page-invoice">
+  <div class="backup-banner" id="prof-banner" style="margin:0 0 10px">
+    <div class="bb-txt">🔒 お名前・住所・口座などの個人設定がまだ入っていません。<br>「副業アプリ_個人設定.json」を一度だけ読み込んでください。</div>
+    <label class="bb-btn" style="display:block;text-align:center">📂 個人設定を読み込む<input type="file" accept=".json" id="prof-input" style="display:none"></label>
+  </div>
   <div class="iv-month">
     <button class="iv-mbtn" onclick="ivChangeMonth(-1)" aria-label="前の月">‹</button>
     <div class="mid"><div class="t" id="ivMonthLabel"></div><div class="s" id="ivMonthSub"></div></div>
@@ -354,27 +358,27 @@ details.past summary{cursor:pointer;font-size:12px;font-weight:700;color:#1A7FC4
       <div class="form-group"><label class="form-label">取引先を選択</label>
         <select class="form-select" id="clientPreset" onchange="applyClientPreset()">
           <option value="">── 選択してください ──</option>
-          <option value="shindo">進藤運輸倉庫有限会社</option>
+          <option value="usual">いつもの取引先</option>
           <option value="custom">手動入力</option>
         </select>
       </div>
-      <div class="form-group"><label class="form-label">会社名</label><input class="form-input" id="clientName" value="進藤運輸倉庫有限会社"></div>
-      <div class="form-group"><label class="form-label">住所</label><input class="form-input" id="clientAddress" value="福岡県福岡市博多区諸岡3丁目24番1号"></div>
+      <div class="form-group"><label class="form-label">会社名</label><input class="form-input" id="clientName" value=""></div>
+      <div class="form-group"><label class="form-label">住所</label><input class="form-input" id="clientAddress" value=""></div>
     </div>
     <div class="card">
       <div class="card-title">発行者情報</div>
-      <div class="form-group"><label class="form-label">屋号・会社名</label><input class="form-input" id="issuerName" value="リアル"></div>
+      <div class="form-group"><label class="form-label">屋号・会社名</label><input class="form-input" id="issuerName" value=""></div>
       <div class="form-row">
-        <div class="form-group"><label class="form-label">郵便番号</label><input class="form-input" id="issuerZip" value="811-2129"></div>
-        <div class="form-group"><label class="form-label">電話番号</label><input class="form-input" id="issuerTel" value="070-9018-6959"></div>
+        <div class="form-group"><label class="form-label">郵便番号</label><input class="form-input" id="issuerZip" value=""></div>
+        <div class="form-group"><label class="form-label">電話番号</label><input class="form-input" id="issuerTel" value=""></div>
       </div>
-      <div class="form-group"><label class="form-label">住所</label><input class="form-input" id="issuerAddress" value="福岡県糟屋郡宇美町神武原1丁目8番15号"></div>
+      <div class="form-group"><label class="form-label">住所</label><input class="form-input" id="issuerAddress" value=""></div>
     </div>
     <div class="card">
       <div class="card-title">振込先</div>
-      <div class="form-group"><label class="form-label">銀行名</label><input class="form-input" id="bankName" value="GMOあおぞらネット銀行"></div>
-      <div class="form-group"><label class="form-label">支店・口座番号</label><input class="form-input" id="bankBranch" value="にじ支店（302） 普通3155327"></div>
-      <div class="form-group"><label class="form-label">口座名義</label><input class="form-input" id="bankAccountName" value="ミヤモトトオル"></div>
+      <div class="form-group"><label class="form-label">銀行名</label><input class="form-input" id="bankName" value=""></div>
+      <div class="form-group"><label class="form-label">支店・口座番号</label><input class="form-input" id="bankBranch" value=""></div>
+      <div class="form-group"><label class="form-label">口座名義</label><input class="form-input" id="bankAccountName" value=""></div>
     </div>
     <div class="card">
       <div class="card-title">備考</div>
@@ -470,12 +474,7 @@ details.past summary{cursor:pointer;font-size:12px;font-weight:700;color:#1A7FC4
     </div>
     <div class="card mt-12" style="padding:12px">
       <details class="past"><summary>過去データ読込（1〜4月の旧請求書・サンプル）</summary>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
-        <button class="btn btn-outline btn-sm" style="width:100%;text-align:center" onclick="loadJanuary()">📄 1月分 ¥198,000</button>
-        <button class="btn btn-outline btn-sm" style="width:100%;text-align:center" onclick="loadFebruary()">📄 2月分 ¥162,000</button>
-        <button class="btn btn-outline btn-sm" style="width:100%;text-align:center" onclick="loadMarch()">📄 3月分 ¥180,000</button>
-        <button class="btn btn-outline btn-sm" style="width:100%;text-align:center" onclick="loadApril()">📄 4月分 ¥169,000</button>
-      </div>
+      <div id="past-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"></div>
       <div style="margin-top:10px;display:flex;gap:8px">
         <button class="btn btn-outline btn-sm" style="flex:1" onclick="loadSample()">サンプル</button>
         <button class="btn btn-sm" style="flex:1;background:transparent;color:#e05050;border:1.5px solid #e05050;border-radius:10px;font-size:13px;cursor:pointer;font-family:'Noto Sans JP',sans-serif" onclick="clearItems()">全削除</button>
@@ -1088,33 +1087,39 @@ document.getElementById('manage-close').onclick=closeManage;
 document.getElementById('manage-overlay').onclick=function(e){if(e.target===this)closeManage();};
 
 document.getElementById('exp-btn').onclick=function(){
-  const blob=new Blob([JSON.stringify(dataObj(),null,2)],{type:'application/json'});
+  const blob=new Blob([JSON.stringify(profile?{...dataObj(),profile}:dataObj(),null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);
   const a=document.createElement('a');a.href=url;a.download='fukugyou-backup.json';
   document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
   toast('✅ バックアップを保存しました');
   setLastExport();
 };
-document.getElementById('imp-input').addEventListener('change',function(e){
+// バックアップ（記録）と個人設定のどちらのファイルでも読み込める。個人設定のときは記録に触らない
+function importFile(e){
   const file=e.target.files[0];if(!file)return;
   const reader=new FileReader();
   reader.onload=function(ev){
     try{
       const data=JSON.parse(ev.target.result);
+      if(isProfile(data)){
+        if(setProfile(data))toast('✅ 個人設定を読み込みました！');else toast('❌ 保存できませんでした',true);
+        return;
+      }
       if(!Array.isArray(data.tasks))throw new Error();
       st.tasks=data.tasks;
       st.groups=data.groups||JSON.parse(JSON.stringify(DEFAULT_GROUPS));
       st.prices=data.prices||{};
+      if(isProfile(data.profile))setProfile(data.profile);
       save();renderGrid();renderAll();toast('✅ データを復元しました！');
     }catch{toast('❌ 読み込みに失敗しました',true);}
   };
   reader.readAsText(file);e.target.value='';
-});
+}
+['imp-input','prof-input'].forEach(id=>document.getElementById(id).addEventListener('change',importFile));
 
 // ====================================================
 // 請求書（統合版）
 // ====================================================
-const CLIENT_PRESETS={shindo:{name:'進藤運輸倉庫有限会社',address:'福岡県福岡市博多区諸岡3丁目24番1号'}};
 let items=[];
 
 // 請求対象の月は請求書タブ専用（記録タブの月とは別）。最初は「先月分」
@@ -1168,30 +1173,38 @@ function ivInvoiceMeta(){
   return {num,iDate,dDate,by,bm,lastB};
 }
 // 自動値を（読み取り専用の）フィールドへ反映＋対象月ラベルを更新
-// 振込先：2027年1月分の請求書から楽天銀行（それより前の月は GMOあおぞら のまま）。請求書番号の年月で判定
-const BANK_OLD={name:'GMOあおぞらネット銀行',branch:'にじ支店（302） 普通3155327',holder:'ミヤモトトオル'};
-const BANK_NEW={name:'楽天銀行',branch:'タイコ支店（242） 普通1858023',holder:'ミヤモトトオル'};
-const BANK_FROM='202701';
-// 備考に自動で載せる「振込先変更のお知らせ」（12月分＝予告、1・2月分＝変更後。3月分からは載らない）
-const BANK_NOTICE={
-  '202612':['【お振込先変更のお知らせ】',
-    '次回の2027年1月分ご請求より、お振込先を下記の口座に変更いたします。',
-    '新しいお振込先：楽天銀行（0036） タイコ支店（242） 普通1858023 ミヤモトトオル',
-    '※今回の12月分は、これまでどおり上記のGMOあおぞらネット銀行へお振込みをお願いいたします。']
-};
-BANK_NOTICE['202701']=BANK_NOTICE['202702']=['【お振込先変更のお知らせ】',
-  '2027年1月分のご請求より、お振込先を上記の楽天銀行に変更いたしました。',
-  'お手数ですが、お振込先のご登録変更をお願いいたします。',
-  '（旧お振込先：GMOあおぞらネット銀行 にじ支店 普通3155327）'];
+// 個人設定（名前・住所・口座・お知らせ文・過去の請求書）。公開ファイルには書かず、この端末の中だけに保存する
+const PKEY=SKEY+'_profile';
+let profile=null;
+try{profile=JSON.parse(localStorage.getItem(PKEY));}catch(e){}
+function isProfile(p){return!!(p&&p.type==='fukugyou-profile'&&p.client&&p.issuer&&Array.isArray(p.banks)&&p.banks.length);}
+function fillProfile(){
+  if(!profile)return;
+  const c=profile.client,i=profile.issuer,set=(id,v)=>{document.getElementById(id).value=v||'';};
+  set('clientName',c.name);set('clientAddress',c.address);
+  set('issuerName',i.name);set('issuerZip',i.zip);set('issuerTel',i.tel);set('issuerAddress',i.address);
+  set('bankName','');
+}
+// 保存できたら true
+function setProfile(p){
+  try{localStorage.setItem(PKEY,JSON.stringify(p));}catch(e){return false;}
+  profile=p;fillProfile();ivApplyBank();renderPast();renderProfBanner();renderPreview();
+  return true;
+}
+function renderProfBanner(){document.getElementById('prof-banner').classList.toggle('show',!profile);}
+// 請求書番号の年月で振込先を選ぶ（from が一番新しいもの）
+function bankFor(ym){return profile.banks.filter(b=>b.from<=ym).sort((a,b)=>a.from<b.from?1:-1)[0]||profile.banks[0];}
 function ivYm(){return document.getElementById('invoiceNumber').value.slice(0,6);}
-function bankNotice(){return BANK_NOTICE[ivYm()]||null;}
+function bankNotice(){return(profile&&profile.notices&&profile.notices[ivYm()])||null;}
 function ivApplyBank(){
-  const b=ivYm()>=BANK_FROM?BANK_NEW:BANK_OLD,cur=document.getElementById('bankName').value.trim();
-  // 別の銀行名を手で入れているときは触らない
-  if(cur!==b.name&&(!cur||cur===BANK_OLD.name||cur===BANK_NEW.name)){
-    document.getElementById('bankName').value=b.name;
-    document.getElementById('bankBranch').value=b.branch;
-    document.getElementById('bankAccountName').value=b.holder;
+  if(profile){
+    const b=bankFor(ivYm()),cur=document.getElementById('bankName').value.trim();
+    // 別の銀行名を手で入れているときは触らない
+    if(cur!==b.name&&(!cur||profile.banks.some(x=>x.name===cur))){
+      document.getElementById('bankName').value=b.name;
+      document.getElementById('bankBranch').value=b.branch;
+      document.getElementById('bankAccountName').value=b.holder;
+    }
   }
   const n=bankNotice(),el=document.getElementById('ivNoticeBox');
   el.style.display=n?'':'none';
@@ -1219,7 +1232,7 @@ function showTab(n){
 function applyClientPreset(){
   const key=document.getElementById('clientPreset').value;
   if(!key||key==='custom')return;
-  const p=CLIENT_PRESETS[key];
+  const p=profile&&profile.client;
   if(p){document.getElementById('clientName').value=p.name;document.getElementById('clientAddress').value=p.address;}
 }
 
@@ -1306,32 +1319,11 @@ function loadPreset(label,num,iDate,dDate,data){
   items=data;renderItems();ivMarkManual();
   alert(`${label}データを読み込みました！\n合計: ¥${items.reduce((s,i)=>s+i.amount,0).toLocaleString()}`);
 }
-function loadJanuary(){loadPreset('1月分','20260131','2026-02-01','2026-02-28',[
-  {name:'筑紫下2福南下1',unit_price:3000,qty:2,amount:6000},{name:'博多南下7上4',unit_price:3000,qty:10,amount:30000},
-  {name:'和白下1補助',unit_price:4000,qty:8,amount:32000},{name:'直方補助下1上1',unit_price:3000,qty:8,amount:24000},
-  {name:'博多南下6上3',unit_price:3000,qty:17,amount:51000},{name:'福岡下9上6',unit_price:3000,qty:9,amount:27000},
-  {name:'福岡西下4上4',unit_price:4000,qty:7,amount:28000}]);}
-function loadFebruary(){loadPreset('2月分','20260228','2026-03-01','2026-03-31',[
-  {name:'筑紫下2福南下1',unit_price:3000,qty:2,amount:6000},{name:'博多南下7上4',unit_price:3000,qty:7,amount:21000},
-  {name:'和白下1補助',unit_price:4000,qty:6,amount:24000},{name:'直方補助下1上1',unit_price:3000,qty:6,amount:18000},
-  {name:'博多南下6上3',unit_price:3000,qty:14,amount:42000},{name:'福岡下9上6',unit_price:3000,qty:9,amount:27000},
-  {name:'福岡西下4上4',unit_price:4000,qty:3,amount:12000},{name:'博多南下10上7',unit_price:4000,qty:2,amount:8000},
-  {name:'城南下補助3博多北上',unit_price:4000,qty:1,amount:4000}]);}
-function loadMarch(){loadPreset('3月分','20260331','2026-04-01','2026-04-30',[
-  {name:'筑紫下2福南上1',unit_price:3000,qty:3,amount:9000},{name:'博多南下7上4',unit_price:3000,qty:8,amount:24000},
-  {name:'和白下1補助',unit_price:4000,qty:5,amount:20000},{name:'直方補助下1上1',unit_price:3000,qty:5,amount:15000},
-  {name:'博多南下6上3',unit_price:3000,qty:14,amount:42000},{name:'福岡下9上6',unit_price:3000,qty:10,amount:30000},
-  {name:'福岡西下4上4',unit_price:4000,qty:5,amount:20000},{name:'飯塚下1',unit_price:4000,qty:1,amount:4000},
-  {name:'博多南下5上2',unit_price:3000,qty:2,amount:6000},{name:'城南下4上2',unit_price:3000,qty:2,amount:6000},
-  {name:'博多南下10上7',unit_price:4000,qty:1,amount:4000}]);}
-function loadApril(){loadPreset('4月分','20260430','2026-05-01','2026-05-31',[
-  {name:'筑紫下2福南上1',unit_price:3000,qty:1,amount:3000},{name:'博多南下7上4',unit_price:3000,qty:5,amount:15000},
-  {name:'福岡南補助2上補助',unit_price:3000,qty:1,amount:3000},{name:'和白下1補助',unit_price:4000,qty:4,amount:16000},
-  {name:'直方補助下1上1',unit_price:3000,qty:4,amount:12000},{name:'博多南下6上3',unit_price:3000,qty:15,amount:45000},
-  {name:'福岡下9上6',unit_price:3000,qty:11,amount:33000},{name:'和白下5上4',unit_price:4000,qty:1,amount:4000},
-  {name:'博多南下10上7',unit_price:4000,qty:5,amount:20000},{name:'博多南下4',unit_price:4000,qty:1,amount:4000},
-  {name:'和白下2上1',unit_price:4000,qty:1,amount:4000},{name:'福岡南下1',unit_price:4000,qty:1,amount:4000},
-  {name:'筑紫下1上1',unit_price:3000,qty:1,amount:3000},{name:'前原下3補助上2',unit_price:3000,qty:1,amount:3000}]);}
+function loadPast(i){const p=profile.past[i];loadPreset(p.label,p.num,p.iDate,p.dDate,JSON.parse(JSON.stringify(p.items)));}
+function renderPast(){
+  const list=(profile&&profile.past)||[];
+  document.getElementById('past-grid').innerHTML=list.map((p,i)=>`<button class="btn btn-outline btn-sm" style="width:100%;text-align:center" onclick="loadPast(${i})">📄 ${esc(p.label)} ¥${p.items.reduce((a,x)=>a+x.amount,0).toLocaleString()}</button>`).join('');
+}
 function loadSample(){
   if(items.length&&!confirm('現在の品目をサンプルで置き換えますか？'))return;
   items=[{name:'博多南下6上3',unit_price:3000,qty:14,amount:42000},{name:'福岡下9上6',unit_price:3000,qty:10,amount:30000},
@@ -1347,7 +1339,7 @@ function saveData(){
 }
 function loadInvoiceData(){
   try{const raw=localStorage.getItem(IVKEY);if(!raw)return;const state=JSON.parse(raw);
-    if(state.fields)Object.keys(state.fields).forEach(k=>{const el=document.getElementById(k);if(el)el.value=state.fields[k];});
+    if(state.fields)Object.keys(state.fields).forEach(k=>{const el=document.getElementById(k);if(el&&(state.fields[k]||k==='remarks'))el.value=state.fields[k];});
     // 手で直した請求書を保存していて、それが先月分以降なら復元。それ以外は記録から自動集計
     if(state.source==='manual'&&Array.isArray(state.items)&&state.ivY&&(state.ivY*12+state.ivM)>=(ivY*12+ivM)){
       items=state.items;ivSource='manual';ivY=state.ivY;ivM=state.ivM;
@@ -1481,6 +1473,9 @@ function pmShow(ios){
 }
 function printInvoice(){
   const d=getD();
+  if(!d.clientName||!d.issuerName||!d.bankName||!d.bankBranch||!d.bankAccountName){
+    alert('会社名・屋号・振込先のどれかが空です。\n請求書タブの「📂 個人設定を読み込む」を先にお願いします。');return;
+  }
   document.getElementById('printArea').innerHTML=buildInvoiceHTML();
   document.title='請求書_'+(d.invoiceNumber||'');
   pmShow(IS_IOS);
@@ -1533,8 +1528,11 @@ function doPrint(){
   setTimeout(()=>{window.print();setTimeout(()=>{document.getElementById('printArea').innerHTML='';document.title='副業管理アプリ';},2000);},150);
 }
 
+fillProfile();
 loadInvoiceData();
 ivSetInvoiceMeta();
+renderPast();
+renderProfBanner();
 if(ivSource==='records')importRecords();else renderItems();
 
 function toast(msg,isErr){
