@@ -230,7 +230,7 @@ details.past summary{cursor:pointer;font-size:12px;font-weight:700;color:#1A7FC4
 <body>
 
 <div class="app-header">
-  <div class="app-title" style="display:flex;justify-content:space-between;align-items:center;">副業管理アプリ<span style="letter-spacing:1px;opacity:.7;">v1.7.1</span></div>
+  <div class="app-title" style="display:flex;justify-content:space-between;align-items:center;">副業管理アプリ<span style="letter-spacing:1px;opacity:.7;">v1.8</span></div>
   <div class="tabs" id="tabs">
     <div class="tab active" data-tab="record">📋 記録</div>
     <div class="tab" data-tab="list">📊 一覧</div>
@@ -379,6 +379,7 @@ details.past summary{cursor:pointer;font-size:12px;font-weight:700;color:#1A7FC4
     <div class="card">
       <div class="card-title">備考</div>
       <div class="form-group"><input class="form-input" id="remarks" value="当方は免税事業者の為、消費税は請求しておりません。"></div>
+      <div class="iv-src" id="ivNoticeBox" style="display:none;margin-bottom:0"></div>
     </div>
     <button class="btn btn-blue mt-8" onclick="showTab('items')">次へ：品目入力 →</button>
   </div>
@@ -675,7 +676,17 @@ function renderDateInfo(){
   }else done.classList.remove('show');
 }
 // 日付を変えたら、記録タブの月もその日付の月に合わせる
+// 年をまたいで日付を変えたとき、自動で入った金額だけ新しい日付の単価に合わせ直す（手で直した金額はそのまま）
+function repriceFor(oldD,newD){
+  if(st.current){const b=basePrice(st.current);if(b!=null&&st.price===adjPrice(b,oldD)){st.price=adjPrice(b,newD);syncPriceUI();}}
+  let ch=false;
+  st.selected.forEach(x=>{if(x.base!=null&&x.price===adjPrice(x.base,oldD)){const np=adjPrice(x.base,newD);if(np!==x.price){x.price=np;ch=true;}}});
+  if(ch)renderSelected();
+}
+let lastInpDate=todayStr();
 function setInpDate(v){
+  if(v&&v!==lastInpDate)repriceFor(lastInpDate,v);
+  lastInpDate=v||lastInpDate;
   document.getElementById('inp-date').value=v;
   if(v){const d=new Date(v+'T00:00:00');st.year=d.getFullYear();st.month=d.getMonth()+1;}
   renderAll();
@@ -686,12 +697,21 @@ function shiftDate(n){
 }
 
 // よく使う便（直近60日の回数順・上位8）→ タップで追加リストへ直行
-// 便の単価：①自分で設定した金額 → ②内蔵マスター → ③最後に登録した金額
-function coursePrice(name){
+// 2027年1月1日以降の便は、¥3,000の手当が全部¥4,000（¥4,000や営業便の¥5,000〜7,000は据え置き）
+// 2026年以前の日付は¥3,000のまま＝過去の記録・請求書には影響なし
+const RAISE_FROM='2027-01-01';
+function adjPrice(p,date){return(p===3000&&(date||todayStr())>=RAISE_FROM)?4000:p;}
+// 便のもとの単価：①自分で設定した金額 → ②内蔵マスター → ③最後に登録した金額
+function basePrice(name){
   if(st.prices[name]!=null)return st.prices[name];
   if(COURSE_PRICE[name]!=null)return COURSE_PRICE[name];
   const last=st.tasks.filter(t=>t.course===name&&!t.gaichu).sort((a,b)=>a.date<b.date?1:-1)[0];
   return last?last.price:null;
+}
+// 日付に合わせた単価（日付を省くと記録タブで選んでいる日付）
+function coursePrice(name,date){
+  const b=basePrice(name);
+  return b==null?null:adjPrice(b,date||document.getElementById('inp-date').value);
 }
 function renderQuick(){
   const since=new Date();since.setDate(since.getDate()-60);const s=ymd(since);
@@ -706,7 +726,7 @@ document.getElementById('quick-grid').addEventListener('click',function(e){
   const b=e.target.closest('.quick-chip');if(!b)return;
   const c=b.dataset.c,p=coursePrice(c);
   if(p==null){selectCourse(c);toast('金額を入れてから③追加してください',true);return;}
-  st.selected.push({course:c,price:p});
+  st.selected.push({course:c,price:p,base:basePrice(c)});
   renderSelected();
   toast(`➕ ${c} をリストに追加`);
 });
@@ -733,7 +753,7 @@ document.getElementById('combo-grid').addEventListener('click',function(e){
   const b=e.target.closest('.combo-chip');if(!b)return;
   const o=window._combos[Number(b.dataset.i)];if(!o)return;
   let n=0;
-  o.courses.forEach(c=>{const p=coursePrice(c);if(p!=null&&!st.selected.some(x=>x.course===c)){st.selected.push({course:c,price:p});n++;}});
+  o.courses.forEach(c=>{const p=coursePrice(c);if(p!=null&&!st.selected.some(x=>x.course===c)){st.selected.push({course:c,price:p,base:basePrice(c)});n++;}});
   renderSelected();
   toast(n?`➕ ${n}便をリストに追加（④決定で登録）`:'もうリストに入っています');
 });
@@ -830,11 +850,11 @@ function setCoursePrice(c){
 // 先月1日以降に登録済みで金額が違う分を、確認してから直す（それより前の請求済みの月は触らない）
 function fixRegisteredPrice(c,pr){
   const n=new Date(),from=ymd(new Date(n.getFullYear(),n.getMonth()-1,1));
-  const hit=st.tasks.filter(t=>t.course===c&&t.price!==pr&&!t.gaichu&&t.date>=from);
+  const hit=st.tasks.filter(t=>t.course===c&&t.price!==adjPrice(pr,t.date)&&!t.gaichu&&t.date>=from);
   if(!hit.length)return 0;
   const fd=new Date(from+'T00:00:00');
   if(!confirm(`「${c}」は ${fd.getMonth()+1}月以降にすでに${hit.length}件 登録されています。\nこれも全部 ¥${pr.toLocaleString()} に直しますか？\n（キャンセルで、これから登録する分だけ変更）`))return 0;
-  hit.forEach(t=>t.price=pr);
+  hit.forEach(t=>t.price=adjPrice(pr,t.date));
   return hit.length;
 }
 function closeManage(){document.getElementById('manage-overlay').classList.remove('open');}
@@ -860,6 +880,8 @@ function selectCourse(name){
   renderCurrent();
   closeSub();
 }
+// 選んだ便の金額が自動のままならもとの単価を覚えておく（手で直していたら null）
+function autoBase(){const b=basePrice(st.current);return(b!=null&&st.price===coursePrice(st.current))?b:null;}
 function renderCurrent(){
   document.getElementById('sel-name').textContent=st.current||'';
   document.getElementById('sel-disp').classList.toggle('visible',!!st.current);
@@ -914,7 +936,7 @@ function addCourse(){
 // ③ 追加：選択中コース＋金額を「追加リスト」に足す
 document.getElementById('add-btn').onclick=function(){
   if(!st.current){toast('❌ コースを選択してください',true);return;}
-  st.selected.push({course:st.current,price:st.price});
+  st.selected.push({course:st.current,price:st.price,base:autoBase()});
   clearCurrent();
   renderSelected();
   toast('➕ リストに追加（決定で一覧へ）');
@@ -929,7 +951,7 @@ document.getElementById('commit-btn').onclick=function(){
   // ①で選んだまま③を押していない便も、そのまま登録に含める
   if(st.current){
     if(!(st.price>0)){toast('❌ 金額を入れてください',true);return;}
-    st.selected.push({course:st.current,price:st.price});clearCurrent();
+    st.selected.push({course:st.current,price:st.price,base:autoBase()});clearCurrent();
   }
   if(!st.selected.length){toast('❌ ①でコースを選んでください',true);return;}
   const base=Date.now();
@@ -1146,11 +1168,41 @@ function ivInvoiceMeta(){
   return {num,iDate,dDate,by,bm,lastB};
 }
 // 自動値を（読み取り専用の）フィールドへ反映＋対象月ラベルを更新
+// 振込先：2027年1月分の請求書から楽天銀行（それより前の月は GMOあおぞら のまま）。請求書番号の年月で判定
+const BANK_OLD={name:'GMOあおぞらネット銀行',branch:'にじ支店（302） 普通3155327',holder:'ミヤモトトオル'};
+const BANK_NEW={name:'楽天銀行',branch:'タイコ支店（242） 普通1858023',holder:'ミヤモトトオル'};
+const BANK_FROM='202701';
+// 備考に自動で載せる「振込先変更のお知らせ」（12月分＝予告、1・2月分＝変更後。3月分からは載らない）
+const BANK_NOTICE={
+  '202612':['【お振込先変更のお知らせ】',
+    '次回の2027年1月分ご請求より、お振込先を下記の口座に変更いたします。',
+    '新しいお振込先：楽天銀行（0036） タイコ支店（242） 普通1858023 ミヤモトトオル',
+    '※今回の12月分は、これまでどおり上記のGMOあおぞらネット銀行へお振込みをお願いいたします。']
+};
+BANK_NOTICE['202701']=BANK_NOTICE['202702']=['【お振込先変更のお知らせ】',
+  '2027年1月分のご請求より、お振込先を上記の楽天銀行に変更いたしました。',
+  'お手数ですが、お振込先のご登録変更をお願いいたします。',
+  '（旧お振込先：GMOあおぞらネット銀行 にじ支店 普通3155327）'];
+function ivYm(){return document.getElementById('invoiceNumber').value.slice(0,6);}
+function bankNotice(){return BANK_NOTICE[ivYm()]||null;}
+function ivApplyBank(){
+  const b=ivYm()>=BANK_FROM?BANK_NEW:BANK_OLD,cur=document.getElementById('bankName').value.trim();
+  // 別の銀行名を手で入れているときは触らない
+  if(cur!==b.name&&(!cur||cur===BANK_OLD.name||cur===BANK_NEW.name)){
+    document.getElementById('bankName').value=b.name;
+    document.getElementById('bankBranch').value=b.branch;
+    document.getElementById('bankAccountName').value=b.holder;
+  }
+  const n=bankNotice(),el=document.getElementById('ivNoticeBox');
+  el.style.display=n?'':'none';
+  el.innerHTML=n?'<strong>この月は自動で載ります</strong><br>'+n.map(esc).join('<br>'):'';
+}
 function ivSetInvoiceMeta(){
   const m=ivInvoiceMeta();
   document.getElementById('invoiceNumber').value=m.num;
   document.getElementById('invoiceDate').value=m.iDate;
   document.getElementById('dueDate').value=m.dDate;
+  ivApplyBank();
   const lbl=document.getElementById('ivBillingLabel');
   if(lbl)lbl.textContent=`請求対象：${m.by}年${m.bm}月分（締め ${m.bm}/${m.lastB}）→ 番号・日付は自動`;
 }
@@ -1188,7 +1240,7 @@ function onItemSelect(){
   }
   else if(val){
     cng.style.display='none';
-    const price=parseInt(val.split('|')[1]);
+    const price=adjPrice(parseInt(val.split('|')[1]),`${ivY}-${String(ivM).padStart(2,'0')}-01`);
     const ps=document.getElementById('priceSelect');
     if([...ps.options].find(o=>o.value===String(price))){ps.value=String(price);document.getElementById('customPriceGroup').style.display='none';}
     else{ps.value='__custom__';document.getElementById('customPriceGroup').style.display='block';document.getElementById('newItemPrice').value=price;}
@@ -1250,6 +1302,7 @@ function loadPreset(label,num,iDate,dDate,data){
   document.getElementById('invoiceNumber').value=num;
   document.getElementById('invoiceDate').value=iDate;
   document.getElementById('dueDate').value=dDate;
+  ivApplyBank();
   items=data;renderItems();ivMarkManual();
   alert(`${label}データを読み込みました！\n合計: ¥${items.reduce((s,i)=>s+i.amount,0).toLocaleString()}`);
 }
@@ -1347,6 +1400,7 @@ function renderPreview(){
     </div>
     <div class="pf-bank"><strong style="color:var(--blue)">【振込先】</strong><br>${esc(d.bankName)}<br>${esc(d.bankBranch)}<br><strong style="color:var(--blue)">${esc(d.bankAccountName)}</strong></div>
     ${d.remarks?`<div style="font-size:10px;color:var(--txt-l)"><strong>備考：</strong>${esc(d.remarks)}</div>`:''}
+    ${bankNotice()?`<div style="margin-top:8px;border:1px solid var(--blue);border-radius:6px;padding:8px 10px;font-size:10px;line-height:1.7;color:var(--txt)">${bankNotice().map((l,i)=>i?esc(l):`<strong style="color:var(--blue)">${esc(l)}</strong>`).join('<br>')}</div>`:''}
     <div class="pf-footer"></div>`;
 }
 
@@ -1409,6 +1463,7 @@ function buildInvoiceHTML(){
       <strong style="color:#1A7FC4">【振込先】</strong><br>${esc(d.bankName)}<br>${esc(d.bankBranch)}<br><strong style="color:#1A7FC4">${esc(d.bankAccountName)}</strong>
     </div>
     ${d.remarks?`<div style="margin-top:10px;font-size:9px;color:#7A8A9A"><strong>備考：</strong>${esc(d.remarks)}</div>`:''}
+    ${bankNotice()?`<div style="margin-top:8px;border:1px solid #1A7FC4;border-radius:6px;padding:8px 12px;font-size:10.5px;line-height:1.7;color:#1A1A2E">${bankNotice().map((l,i)=>i?esc(l):`<strong style="color:#1A7FC4">${esc(l)}</strong>`).join('<br>')}</div>`:''}
   </div>
   <div style="position:fixed;bottom:0;left:0;right:0;height:3px;background:#1A7FC4"></div>
   <div style="position:fixed;bottom:3px;left:0;right:0;height:1px;background:#52C8E8"></div>
@@ -1538,6 +1593,19 @@ refreshBanner();
 })();
 
 // v1.5：金額を見直した便（和白下補助3上・休日福岡東下回送上補助 → ¥3,000）の登録済み分を一度だけ確認して直す
+// v1.8：2027年の手当変更。2027/1/1以降にすでに¥3,000で登録した分を、一度だけ確認して¥4,000に直す
+(function fixPrices2027(){
+  const FKEY=SKEY+'_fix27';
+  if(localStorage.getItem(FKEY))return;
+  setTimeout(()=>{
+    const hit=st.tasks.filter(t=>!t.gaichu&&t.price===3000&&t.date>=RAISE_FROM);
+    if(hit.length&&confirm(`2027年から¥3,000の手当は¥4,000になりました。\n2027年1月1日以降にすでに¥3,000で登録した${hit.length}件も¥4,000に直しますか？\n（2026年以前の記録はそのままです）`)){
+      hit.forEach(t=>t.price=4000);save();renderAll();toast(`✅ ${hit.length}件を¥4,000に直しました`);
+    }
+    try{localStorage.setItem(FKEY,'1');}catch(e){}
+  },900);
+})();
+
 (function fixPricesV15(){
   const FKEY=SKEY+'_fix15';
   if(localStorage.getItem(FKEY))return;
